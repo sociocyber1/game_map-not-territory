@@ -1,0 +1,226 @@
+% ============================================================
+\section{Стек и зависимости}
+% ============================================================
+
+Все версии ниже проверены по crates.io в ноябре 2026 года и разрешаются
+в один общий граф без дублирования движка. Это важно: если два плагина
+тянут разные версии \crate{bevy}, проект не соберётся --- типы
+\id{Component} из \id{bevy 0.19} и \id{bevy 0.20} для компилятора
+разные типы.
+
+\begin{mechbox}{Базовая связка}
+\begin{itemize}
+  \item \crate{bevy = "0.20.1"} --- движок. Минимальная версия Rust
+        \textbf{1.97.1}, редакция 2024. Весь остальной список
+        подобран под неё.
+  \item Экосистема плагинов отстаёт от движка на 2--6 недель после
+        каждого релиза. Поэтому версия движка \textbf{прибивается
+        гвоздями} в корневом \id{Cargo.toml} и поднимается только тогда,
+        когда за ней подтянулись все плагины из таблицы.
+\end{itemize}
+\end{mechbox}
+
+\subsection{Внешние крейты}
+
+\par\footnotesize
+\begin{longtable}{@{}T{4.6cm} P{1.5cm} P{9.3cm}@{}}
+\toprule
+\thd{Крейт} & \thd{Версия} & \thd{Зачем в проекте}\\
+\midrule\endhead
+bevy & 0.20.1 & Движок: ECS, рендер (wgpu/Vulkan), ассеты, сцены, UI, ввод \\
+avian3d & 0.8.0 & Физика: твёрдые тела, коллайдеры, рейкасты, суставы,
+  тряпичные куклы. ECS-нативная, компоненты видны инспектору \\
+bevy\_rapier3d & 0.37.0 & Альтернатива физики (см. решение ниже).
+  Не подключать одновременно с Avian \\
+bevy\_yarnspinner & 0.10.0 & Диалоги: язык Yarn, узлы, условия, переменные,
+  связь с флагами сюжета \\
+bevy\_seedling & 0.8.0 & Звук: граф узлов, шины, фильтры (радио, голограмма),
+  пространственный звук \\
+bevy\_kira\_audio & 0.27.1 & Альтернатива звука; проще, но без узлового графа \\
+bevy\_enhanced\_input & 0.27.2 & Ввод: действия и \textit{контексты}
+  (бой / диалог / Карманный С.Д.), переназначение клавиш \\
+leafwing-input-manager & 0.22.0 & Альтернатива ввода, проще по модели \\
+bevy\_asset\_loader & 0.28.1 & Состояния загрузки, коллекции ассетов,
+  прогресс-бар без загрузочных экранов \\
+bevy\_common\_assets & 0.18.0 & Загрузка RON/JSON как типизированных ассетов
+  (данные сцен, каталог ярлыков, реплики) \\
+bevy\_skein & 0.7.0 & Мост Blender $\to$ Bevy: ECS-компоненты
+  задаются прямо в Blender и приезжают в glTF \\
+bevy\_tweening & 0.17.0 & Анимация значений: двери, камера, UI, затухания \\
+bevy\_egui & 0.43.1 & Отладочный интерфейс (только dev-сборка) \\
+bevy-inspector-egui & 0.38.0 & Живой инспектор сущностей (только dev-сборка) \\
+bevy\_trenchbroom & 0.16.0 & Необязательно: блокаут уровней в TrenchBroom
+  в духе Valve-пайплайна \\
+bevy\_hanabi & 0.19.0 & VFX на GPU. \textbf{Пока на bevy 0.19} --- ждём
+  обновления, см. предупреждение ниже \\
+serde & 1.0 & Сериализация данных сцен и сохранений \\
+ron & 0.12 & Формат данных сцен, каталогов, сейвов \\
+reqwest + tokio & 0.12 / 1.x & Оффлайн-инструмент синтеза речи ElevenLabs;
+  в игровой бинарник не входит \\
+\bottomrule
+\end{longtable}
+\par\vspace{0.6em}\normalsize
+
+\begin{warnbox}{Открытые решения по стеку}
+\begin{enumerate}
+  \item \textbf{Физика: Avian вместо Rapier.} GDD называет
+        \crate{bevy\_rapier3d}. Рекомендация чертежа --- \crate{avian3d}:
+        компоненты физики --- обычные ECS-компоненты, их видно в
+        инспекторе и можно писать прямо из Blender через
+        \crate{bevy\_skein}; семантические зоны (изменённая гравитация,
+        масса) делаются слоями и фильтрами без обёрток. Решение
+        требует подтверждения; смена после Прототипа будет дорогой.
+  \item \textbf{Звук: Seedling вместо Kira.} Нужны именно шины с
+        фильтрами: рация Ирины, голограмма Ланге, подводный эффект
+        \kav{Паузы}. В Kira это обходные пути, в Seedling --- узлы графа.
+  \item \textbf{VFX: Hanabi недоступен.} До выхода версии под bevy 0.20
+        все эффекты (Peel-вспышка, частицы Призраков, пыль) делаются
+        мешами с собственным шейдером. Бюджет: одна итерация на
+        замену, когда плагин обновится.
+\end{enumerate}
+\end{warnbox}
+
+\subsection{Структура рабочего пространства}
+
+Одно workspace, каждая подсистема --- крейт, каждый крейт ---
+Bevy-плагин. Главный бинарник не содержит логики, он только собирает
+плагины в нужном порядке.
+
+\begin{lstlisting}[language=Ron]
+map-not-territory/
+  Cargo.toml                 # workspace, [workspace.dependencies] = пины версий
+  crates/
+    game/                    # bin: App, порядок плагинов, состояния
+    mnt_core/                # общие типы: ID, флаги, состояния, события
+    semantic_layer/          # Signeted, RealLayer, SemanticTag, Peel/Scan/Reframe
+    destructor_weapon/       # Деструктор: режимы, рейкаст, отдача, HUD-кольцо
+    semantic_zone/           # зоны: гравитация, масса, ложный звук
+    pocket_sd/               # Карманный С.Д.: журнал, гипотезы, Доска
+    virology/                # кортизол, атаки, [E.A.ALERT], механика "Пауза"
+    rewind/                  # Semantic Rewind: два таймлайна, запись, откат
+    dialogue/                # Yarn Spinner: загрузка, озвучка, субтитры
+    comics/                  # комикс-панели, переходы, кат-сцены
+    npc_ai/                  # конечные автоматы NPC, Операторы, Призраки
+    level_flow/              # флаги сюжета, триггеры, загрузка/выгрузка сцен
+    ui_hud/                  # HUD, меню, журнал, субтитры
+    audio_pipeline/          # шины, фильтры, очередь реплик
+    mnt_dev/                 # инспектор, чит-консоль, телепорт по сценам
+  tools/
+    vo_synth/                # bin: ElevenLabs -> ogg, кеш по хешу текста
+    asset_check/             # bin: проверка имён, бюджетов, пустых материалов
+  assets/                    # всё, что грузится в рантайме (Git LFS)
+  blender/                   # исходники .blend (Git LFS)
+  audio/raw/                 # исходные записи голоса (Git LFS)
+  docs/                      # GDD и этот чертёж (LaTeX)
+\end{lstlisting}
+
+\begin{factbox}{Правило границ между крейтами}
+\crate{mnt\_core} не зависит ни от чего, кроме \crate{bevy}. Все
+остальные крейты зависят от \crate{mnt\_core} и \textbf{не зависят друг
+от друга}. Связь между подсистемами --- только через события и
+компоненты, объявленные в \crate{mnt\_core}. Это единственный способ
+не получить через полгода один большой ком кода, который нельзя
+собирать по частям.
+\end{factbox}
+
+\subsection{Граф плагинов}
+
+\begin{planview}{Порядок сборки App и направление зависимостей}{15\baselineskip}
+\begin{tikzpicture}[node distance=5mm and 6mm]
+  \node[cw, text width=2.6cm] (core) {\ttl mnt\_core\\\scriptsize типы, флаги,\\события};
+  \node[cb, text width=2.9cm, above right=2mm and 14mm of core] (sem) {\ttl semantic\_layer};
+  \node[cb, text width=2.9cm, below=4mm of sem] (zone) {\ttl semantic\_zone};
+  \node[cb, text width=2.9cm, below=4mm of zone] (phys) {\ttl avian3d\\\scriptsize физика};
+  \node[cg, text width=2.9cm, right=12mm of sem] (destr) {\ttl destructor\_weapon};
+  \node[cg, text width=2.9cm, below=4mm of destr] (pocket) {\ttl pocket\_sd};
+  \node[cg, text width=2.9cm, below=4mm of pocket] (viro) {\ttl virology};
+  \node[cy, text width=2.4cm, right=12mm of destr] (flow) {\ttl level\_flow};
+  \node[cy, text width=2.4cm, below=4mm of flow] (dial) {\ttl dialogue};
+  \node[cy, text width=2.4cm, below=4mm of dial] (rew) {\ttl rewind};
+  \node[cr, text width=2.3cm, below=14mm of core] (game) {\ttl game\\\scriptsize bin};
+  \node[cw, text width=2.3cm, right=10mm of game] (hud) {\ttl ui\_hud};
+  \node[cw, text width=2.3cm, right=6mm of hud] (audio) {\ttl audio\_pipeline};
+  \node[cw, text width=2.3cm, right=6mm of audio] (ai) {\ttl npc\_ai};
+  \node[cw, text width=2.3cm, right=6mm of ai] (com) {\ttl comics};
+
+  \draw[arr] (core) -- (sem);
+  \draw[arr] (core) -- (zone);
+  \draw[arr] (core) -- (phys);
+  \draw[arr] (sem) -- (destr);
+  \draw[arr] (zone) -- (pocket);
+  \draw[arr] (phys) -- (viro);
+  \draw[arr] (destr) -- (flow);
+  \draw[arr] (pocket) -- (dial);
+  \draw[arr] (viro) -- (rew);
+  \draw[arrd] (game) -- (core);
+  \draw[arrd] (game) -- (hud);
+  \draw[arrd] (hud) -- (audio);
+  \draw[arrd] (audio) -- (ai);
+  \draw[arrd] (ai) -- (com);
+\end{tikzpicture}
+\end{planview}
+
+\noindent Сплошные стрелки --- зависимость по коду. Пунктир ---
+\id{game} только подключает плагин, кода оттуда не вызывает.
+
+\subsection{Порядок плагинов в App}
+
+\begin{lstlisting}[language=Rust]
+fn main() {
+    App::new()
+        .add_plugins(DefaultPlugins.set(WindowPlugin {
+            primary_window: Some(Window {
+                title: "The Map Is Not The Territory".into(),
+                present_mode: PresentMode::AutoVsync,
+                ..default()
+            }),
+            ..default()
+        }))
+        // --- фундамент: порядок важен, каждый следующий видит типы предыдущего
+        .add_plugins(MntCorePlugin)            // состояния, флаги, события
+        .add_plugins(PhysicsPlugins::default())// avian3d
+        .add_plugins(SkeinPlugin::default())   // компоненты из Blender
+        .add_plugins(AudioEnginePlugin)        // шины и фильтры
+        // --- игровые системы
+        .add_plugins((
+            SemanticLayerPlugin,
+            SemanticZonePlugin,
+            DestructorPlugin,
+            PocketSdPlugin,
+            VirologyPlugin,
+            RewindPlugin,
+            NpcAiPlugin,
+        ))
+        // --- подача
+        .add_plugins((DialoguePlugin, ComicsPlugin, UiHudPlugin, LevelFlowPlugin))
+        // --- только в dev
+        .add_plugins(MntDevPlugin) // #[cfg(feature = "dev")]
+        .run();
+}
+\end{lstlisting}
+
+\subsection{Состояния игры}
+
+\begin{lstlisting}[language=Rust]
+#[derive(States, Debug, Clone, PartialEq, Eq, Hash, Default)]
+pub enum GameState {
+    #[default]
+    Boot,        // загрузка шрифтов, шейдеров, общих ассетов
+    MainMenu,
+    LoadingScene,// bevy_asset_loader грузит коллекцию сцены
+    Playing,
+    Comic,       // комикс-панель: ввод ограничен контекстом Comic
+    Dialogue,    // диалог с выбором: камера зафиксирована
+    Rewind,      // перемотка: симуляция остановлена, идёт запись
+    PocketSd,    // открыт Карманный С.Д.
+    Paused,
+}
+\end{lstlisting}
+
+\begin{mechbox}{Правило расписания систем}
+Все игровые системы вешаются на \id{Update} с условием
+\id{.run\_if(in\_state(GameState::Playing))}. Исключения
+перечисляются явно в карточке сцены. Физические системы ---
+на \id{FixedUpdate} (60~Гц), чтение ввода --- на \id{PreUpdate},
+HUD --- на \id{PostUpdate} после трансформаций.
+\end{mechbox}

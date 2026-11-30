@@ -1,0 +1,282 @@
+% ============================================================
+%  THE MAP IS NOT THE TERRITORY — PRODUCTION BLUEPRINT
+%  Преамбула: шрифты, цвета, боксы, карточки сцен, планы
+%  SocioCyberneering Inc. | XeLaTeX
+% ============================================================
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setmainlanguage{russian}
+\setotherlanguage{english}
+
+\setmainfont{Liberation Serif}
+\setsansfont[Scale=0.98]{Liberation Sans}
+\setmonofont{DejaVu Sans Mono}[Scale=0.82]
+\newfontfamily\montserrat[Path=./fonts/,Extension=.ttf,%
+  UprightFont=*-Regular,BoldFont=*-Bold,%
+  ItalicFont=*-Regular,BoldItalicFont=*-Bold]{MontserratStatic}
+
+\usepackage{geometry}
+\geometry{margin=2.4cm, top=2.6cm, bottom=2.6cm, headheight=18pt}
+\emergencystretch=2.5em
+\tolerance=2500
+\hbadness=4000
+
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{parskip}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{titlesec}
+\usepackage{setspace}
+\usepackage{mdframed}
+\usepackage{needspace}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,backgrounds,fit,%
+  shapes.geometric,decorations.pathreplacing,patterns}
+\usepackage{hyperref}
+
+% ---- цвета SCE ----
+\definecolor{sce-blue}{HTML}{154360}
+\definecolor{sce-gold}{HTML}{9A7D0A}
+\definecolor{sce-red}{HTML}{7B241C}
+\definecolor{sce-grey}{HTML}{2D3748}
+\definecolor{sce-green}{HTML}{145A32}
+\definecolor{sce-black}{HTML}{0D0D0D}
+\definecolor{sce-accent}{HTML}{00627A}
+\definecolor{bg-blue}{HTML}{EBF5FB}
+\definecolor{bg-gold}{HTML}{FEF9E7}
+\definecolor{bg-red}{HTML}{FDEDEC}
+\definecolor{bg-green}{HTML}{EAFAF1}
+\definecolor{bg-grey}{HTML}{F2F4F7}
+\definecolor{board}{HTML}{F6EFDD}
+
+\hypersetup{colorlinks=true, linkcolor=sce-black, urlcolor=sce-blue,
+  pdftitle={The Map Is Not The Territory — Production Blueprint},
+  pdfauthor={SocioCyberneering Inc.}}
+
+% ---- заголовки ----
+\titleformat{\section}
+  {\montserrat\large\bfseries\color{sce-black}\addfontfeatures{LetterSpace=5}}
+  {\thesection.}{0.8em}{}[\vspace{-0.3em}\textcolor{sce-gold}{\rule{\linewidth}{0.6pt}}]
+\titleformat{\subsection}
+  {\montserrat\normalsize\bfseries\color{sce-blue}}
+  {\thesubsection.}{0.6em}{}
+\titleformat{\subsubsection}
+  {\sffamily\small\bfseries\color{sce-grey}}
+  {}{0pt}{}
+
+\newcommand{\sectionbreak}{\clearpage}
+
+% ---- колонтитулы ----
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\montserrat\footnotesize\color{sce-grey}PRODUCTION BLUEPRINT}
+\fancyhead[R]{\montserrat\footnotesize\color{sce-grey}\leftmark}
+\fancyfoot[C]{\montserrat\footnotesize\color{sce-grey}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\makebox[0pt][l]{\color{sce-gold}\rule{\headwidth}{0.4pt}}}
+\renewcommand{\sectionmark}[1]{\markboth{#1}{}}
+
+% ---- боксы ----
+\newcommand{\MNTbox}[4]{%
+  \vspace{0.8em}
+  \begin{mdframed}[linecolor=#1, linewidth=4pt,
+    topline=false, rightline=false, bottomline=false,
+    backgroundcolor=#2,
+    innerleftmargin=11pt, innerrightmargin=9pt,
+    innertopmargin=7pt, innerbottommargin=7pt,
+    skipabove=0pt, skipbelow=0pt]
+  \noindent{\montserrat\normalsize\bfseries\color{#1}#3}\par\vspace{3pt}#4
+  \end{mdframed}\vspace{0.5em}}
+
+\newenvironment{mechbox}[1]{%
+  \vspace{0.8em}\begin{mdframed}[linecolor=sce-blue, linewidth=4pt,
+    topline=false,rightline=false,bottomline=false,backgroundcolor=bg-blue,
+    innerleftmargin=11pt,innerrightmargin=9pt,innertopmargin=7pt,
+    innerbottommargin=7pt,skipabove=0pt,skipbelow=0pt]
+  \noindent{\montserrat\normalsize\bfseries\color{sce-blue}#1}\par\vspace{3pt}%
+  \ignorespaces}{\end{mdframed}\vspace{0.5em}}
+
+\newenvironment{dialogbox}[1]{%
+  \vspace{0.8em}\begin{mdframed}[linecolor=sce-gold, linewidth=4pt,
+    topline=false,rightline=false,bottomline=false,backgroundcolor=bg-gold,
+    innerleftmargin=11pt,innerrightmargin=9pt,innertopmargin=7pt,
+    innerbottommargin=7pt,skipabove=0pt,skipbelow=0pt]
+  \noindent{\montserrat\normalsize\bfseries\color{sce-gold}#1}\par\vspace{3pt}%
+  \ignorespaces}{\end{mdframed}\vspace{0.5em}}
+
+\newenvironment{warnbox}[1]{%
+  \vspace{0.8em}\begin{mdframed}[linecolor=sce-red, linewidth=4pt,
+    topline=false,rightline=false,bottomline=false,backgroundcolor=bg-red,
+    innerleftmargin=11pt,innerrightmargin=9pt,innertopmargin=7pt,
+    innerbottommargin=7pt,skipabove=0pt,skipbelow=0pt]
+  \noindent{\montserrat\normalsize\bfseries\color{sce-red}#1}\par\vspace{3pt}%
+  \ignorespaces}{\end{mdframed}\vspace{0.5em}}
+
+\newenvironment{factbox}[1]{%
+  \vspace{0.8em}\begin{mdframed}[linecolor=sce-green, linewidth=4pt,
+    topline=false,rightline=false,bottomline=false,backgroundcolor=bg-green,
+    innerleftmargin=11pt,innerrightmargin=9pt,innertopmargin=7pt,
+    innerbottommargin=7pt,skipabove=0pt,skipbelow=0pt]
+  \noindent{\montserrat\normalsize\bfseries\color{sce-green}#1}\par\vspace{3pt}%
+  \ignorespaces}{\end{mdframed}\vspace{0.5em}}
+
+% ---- мелкие командные примитивы ----
+\newcommand{\kav}[1]{\textcolor{sce-red}{'#1'}}
+\newcommand{\id}[1]{{\ttfamily\color{sce-blue}#1}}
+\newcommand{\crate}[1]{{\ttfamily\color{sce-green}#1}}
+\newcommand{\flag}[1]{{\ttfamily\color{sce-red}#1}}
+\newcommand{\key}[1]{{\montserrat\footnotesize\bfseries[#1]}}
+
+% ---- карточка сцены ----
+% \scene{ID}{Название}{Локация}{Длительность}{Настроение}
+\newcommand{\scene}[5]{%
+  \par\Needspace{10\baselineskip}\vspace{1.1em}
+  \phantomsection\addcontentsline{toc}{subsection}{#1~--- #2}%
+  \noindent\begin{mdframed}[linecolor=sce-black, linewidth=0pt,
+    backgroundcolor=bg-grey, innerleftmargin=10pt, innerrightmargin=10pt,
+    innertopmargin=7pt, innerbottommargin=7pt, skipabove=0pt, skipbelow=0pt]
+  \noindent{\montserrat\large\bfseries\color{sce-black}\addfontfeatures{LetterSpace=4}#1}%
+  \hspace{0.7em}{\montserrat\large\bfseries\color{sce-blue}#2}\par\vspace{3pt}
+  {\footnotesize\color{sce-grey}%
+   \textbf{Локация:} #3 \quad\textbullet\quad
+   \textbf{Хронометраж:} #4 \quad\textbullet\quad
+   \textbf{Настроение:} #5}
+  \end{mdframed}\par\vspace{0.4em}}
+
+% подзаголовок внутри карточки
+\newcommand{\cardsec}[1]{%
+  \par\vspace{0.5em}\Needspace{4\baselineskip}%
+  \noindent{\montserrat\small\bfseries\color{sce-black}#1}%
+  \hspace{0.4em}\textcolor{sce-gold}{\leaders\hrule height 0.5pt\hfill\kern0pt}%
+  \par\vspace{0.25em}}
+
+% ---- таблицы ----
+\newcommand{\thd}[1]{{\montserrat\footnotesize\bfseries\color{sce-black}#1}}
+\newcolumntype{R}{>{\raggedright\arraybackslash}X}
+\newcolumntype{T}[1]{>{\ttfamily\footnotesize\raggedright\arraybackslash\strut}p{#1}}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash\strut}p{#1}}
+
+% tabularx нельзя прятать внутрь \newenvironment (он перечитывает тело),
+% поэтому все карточные таблицы — обычный tabular с фиксированной шириной.
+\newenvironment{assets}{%
+  \par\vspace{1pt}\footnotesize
+  \begin{longtable}{@{}T{4.2cm} P{6.3cm} P{1.1cm} P{3.3cm}@{}}
+  \toprule
+  \thd{ID ассета} & \thd{Что это} & \thd{Трис} & \thd{Материал / примечание}\\
+  \midrule\endhead}{\bottomrule\end{longtable}\par\vspace{0.4em}}
+
+\newenvironment{npcs}{%
+  \par\vspace{1pt}\footnotesize
+  \begin{longtable}{@{}P{2.6cm} P{4.0cm} P{8.7cm}@{}}
+  \toprule
+  \thd{NPC} & \thd{Риг / анимации} & \thd{Поведение, состояния, реализация}\\
+  \midrule\endhead}{\bottomrule\end{longtable}\par\vspace{0.4em}}
+
+\newenvironment{lights}{%
+  \par\vspace{1pt}\footnotesize
+  \begin{longtable}{@{}T{3.4cm} P{2.2cm} P{2.1cm} P{7.2cm}@{}}
+  \toprule
+  \thd{Источник} & \thd{Тип} & \thd{Цвет / K} & \thd{Интенсивность, тени, примечание}\\
+  \midrule\endhead}{\bottomrule\end{longtable}\par\vspace{0.4em}}
+
+\newenvironment{sfx}{%
+  \par\vspace{1pt}\footnotesize
+  \begin{longtable}{@{}T{4.0cm} P{2.9cm} P{8.4cm}@{}}
+  \toprule
+  \thd{Ассет / событие} & \thd{Шина} & \thd{Когда и как звучит}\\
+  \midrule\endhead}{\bottomrule\end{longtable}\par\vspace{0.4em}}
+
+\newenvironment{triggers}{%
+  \par\vspace{1pt}\footnotesize
+  \begin{longtable}{@{}T{3.4cm} P{4.0cm} P{7.9cm}@{}}
+  \toprule
+  \thd{Триггер} & \thd{Условие} & \thd{Эффект: событие, система, флаг}\\
+  \midrule\endhead}{\bottomrule\end{longtable}\par\vspace{0.4em}}
+
+\newenvironment{twocol}[2]{%
+  \par\vspace{1pt}\footnotesize
+  \begin{longtable}{@{}P{5.0cm} P{10.7cm}@{}}
+  \toprule \thd{#1} & \thd{#2}\\ \midrule\endhead}{\bottomrule\end{longtable}\par\vspace{0.4em}}
+
+% ---- листинги Rust / RON / Yarn ----
+\lstdefinestyle{mnt}{
+  basicstyle=\ttfamily\scriptsize\color{sce-black},
+  keywordstyle=\color{sce-blue}\bfseries,
+  commentstyle=\color{sce-green},
+  stringstyle=\color{sce-red},
+  numbers=none, frame=none, breaklines=true, breakatwhitespace=true,
+  showstringspaces=false, columns=fullflexible, keepspaces=true,
+  xleftmargin=10pt, aboveskip=6pt, belowskip=4pt,
+  backgroundcolor=\color{bg-grey},
+  framexleftmargin=10pt, framexrightmargin=4pt, framextopmargin=4pt,
+  framexbottommargin=4pt, frame=l, rulecolor=\color{sce-grey}
+}
+\lstdefinelanguage{Rust}{
+  keywords={fn,let,mut,struct,enum,impl,for,in,if,else,match,pub,use,
+    crate,mod,self,Self,return,while,loop,const,static,trait,type,where,
+    as,ref,move,dyn,async,await,true,false},
+  sensitive=true, morecomment=[l]{//}, morecomment=[s]{/*}{*/},
+  morestring=[b]"}
+\lstdefinelanguage{Ron}{
+  keywords={Some,None,true,false}, sensitive=true,
+  morecomment=[l]{//}, morestring=[b]"}
+\lstset{style=mnt}
+\newcommand{\rustfile}[1]{\par\vspace{2pt}%
+  \noindent{\ttfamily\footnotesize\color{sce-grey}#1}\par\vspace{-2pt}}
+
+% ---- план сцены (вид сверху) ----
+\newcounter{plan}
+\newenvironment{planview}[2]{%
+  \par\Needspace{#2}\vspace{0.7em}%
+  \noindent{\montserrat\footnotesize\bfseries\color{sce-gold}%
+    \refstepcounter{plan}ПЛАН \theplan\ \textbullet\ #1}\par
+  \vspace{-0.2em}\noindent\textcolor{sce-gold}{\rule{\linewidth}{0.6pt}}\par
+  \vspace{0.3em}\nopagebreak\begin{center}\small}%
+  {\end{center}\vspace{0.3em}}
+
+\newcommand{\ttl}{\montserrat\bfseries\scriptsize}
+\tikzset{
+  room/.style={draw=sce-grey, line width=0.9pt, fill=white, rounded corners=1pt},
+  roomb/.style={room, fill=bg-blue},
+  roomg/.style={room, fill=bg-green},
+  roomr/.style={room, fill=bg-red},
+  roomy/.style={room, fill=bg-gold},
+  lbl/.style={font=\montserrat\scriptsize, text=sce-black, align=center},
+  lblg/.style={lbl, text=sce-grey},
+  ppath/.style={-{Stealth[length=2.6mm,width=2mm]}, line width=1.3pt, sce-red,
+    dash pattern=on 5pt off 3pt},
+  look/.style={-{Stealth[length=2.2mm,width=1.7mm]}, line width=0.9pt, sce-blue},
+  pt/.style={circle, fill=sce-red, draw=sce-black, line width=0.4pt, inner sep=1.6pt},
+  ptb/.style={circle, fill=sce-blue, draw=sce-black, line width=0.4pt, inner sep=1.6pt},
+  ptg/.style={circle, fill=sce-green, draw=sce-black, line width=0.4pt, inner sep=1.6pt},
+  lamp/.style={diamond, fill=sce-gold, draw=sce-black, line width=0.4pt, inner sep=1.5pt},
+  card/.style={draw=sce-black, line width=0.9pt, rounded corners=2pt, align=center,
+    inner sep=4pt, font=\footnotesize, text=sce-black},
+  cb/.style={card, fill=bg-blue, draw=sce-blue},
+  cg/.style={card, fill=bg-green, draw=sce-green},
+  cr/.style={card, fill=bg-red, draw=sce-red},
+  cy/.style={card, fill=bg-gold, draw=sce-gold},
+  cw/.style={card, fill=white},
+  arr/.style={-{Stealth[length=2.8mm,width=2.2mm]}, line width=1.2pt, sce-black},
+  arrr/.style={-{Stealth[length=2.8mm,width=2.2mm]}, line width=1.3pt, sce-red},
+  arrg/.style={-{Stealth[length=2.8mm,width=2.2mm]}, line width=1.3pt, sce-green},
+  arrd/.style={-{Stealth[length=2.6mm,width=2mm]}, line width=1pt,
+    dash pattern=on 3pt off 2.5pt, sce-grey},
+}
+\newcommand{\boardbg}{%
+  \begin{scope}[on background layer]
+    \fill[rounded corners=4pt, fill=board, draw=sce-grey, line width=0.6pt]
+      ([shift={(-4mm,-4mm)}]current bounding box.south west) rectangle
+      ([shift={(4mm,4mm)}]current bounding box.north east);
+  \end{scope}}
+
+\setlist[itemize]{leftmargin=1.4em, topsep=2pt, itemsep=1.5pt, parsep=0pt}
+\setlist[enumerate]{leftmargin=1.6em, topsep=2pt, itemsep=1.5pt, parsep=0pt}
+\renewcommand{\arraystretch}{1.25}

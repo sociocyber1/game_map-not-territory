@@ -1,0 +1,81 @@
+% ============================================================
+%  THE MAP IS NOT THE TERRITORY
+%  PRODUCTION BLUEPRINT — чертёж сюжета и сцен
+%  SocioCyberneering Inc. | GPL-3.0 | XeLaTeX
+% ============================================================
+\documentclass[11pt,a4paper]{article}
+\input{preamble}
+
+\begin{document}
+
+% ---------------- ОБЛОЖКА ----------------
+\thispagestyle{empty}
+\begin{titlepage}
+\centering
+\vspace*{2.6cm}
+
+{\montserrat\bfseries\footnotesize\addfontfeatures{LetterSpace=12}\color{sce-grey}
+S O C I O C Y B E R N E E R I N G\quad I N C .}
+
+\vspace{1.6cm}
+{\color{sce-gold}\rule{12cm}{1.2pt}}
+
+\vspace{0.9cm}
+{\montserrat\huge\bfseries\color{sce-black}\addfontfeatures{LetterSpace=6}
+THE MAP\\[0.25em] IS NOT\\[0.25em] THE TERRITORY}
+
+\vspace{0.7cm}
+{\montserrat\large\bfseries\color{sce-blue}\addfontfeatures{LetterSpace=3}
+PRODUCTION BLUEPRINT}
+
+\vspace{0.35cm}
+{\montserrat\normalsize\color{sce-grey}
+Чертёж сюжета: сцены, объекты, NPC, диалоги, свет, реализация}
+
+\vspace{0.9cm}
+{\color{sce-gold}\rule{12cm}{1.2pt}}
+
+\vspace{1.4cm}
+{\montserrat\small\color{sce-grey}
+Bevy 0.20 \textbullet\ Rust 2024 \textbullet\ Blender 4.x \textbullet\ glTF 2.0\\[0.4em]
+Версия чертежа 1.0 \textbullet\ ноябрь 2026\\[0.4em]
+Приложение к \textit{Game Design Document v0.9}}
+
+\vfill
+{\montserrat\footnotesize\color{sce-grey}
+GPL-3.0 \textbullet\ github.com/sociocyber1}
+
+\end{titlepage}
+
+% ---------------- СОДЕРЖАНИЕ ----------------
+\clearpage
+\thispagestyle{empty}
+\noindent{\montserrat\Large\bfseries\color{sce-black}\addfontfeatures{LetterSpace=4}
+СОДЕРЖАНИЕ}\par
+\vspace{0.3em}
+\noindent{\color{sce-gold}\rule{\linewidth}{0.8pt}}\par
+\vspace{0.6em}
+\begingroup
+\renewcommand{\contentsname}{}
+\setcounter{tocdepth}{2}
+\small
+\tableofcontents
+\endgroup
+\clearpage
+
+\input{parts/00_howto}
+\input{parts/10_stack}
+\input{parts/20_pipeline}
+\input{parts/30_core}
+\input{parts/40_light}
+\input{parts/45_audio}
+\input{parts/50_flags}
+\input{parts/60_prologue}
+\input{parts/61_act1}
+\input{parts/62_act2}
+\input{parts/63_act3}
+\input{parts/64_act4}
+\input{parts/70_crosscut}
+\input{parts/80_backlog}
+
+\end{document}

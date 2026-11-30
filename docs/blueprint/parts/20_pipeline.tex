@@ -1,0 +1,217 @@
+% ============================================================
+\section{Пайплайн ассетов: Blender $\to$ glTF $\to$ Bevy}
+% ============================================================
+
+Один маршрут для всей геометрии. Никаких исключений вида \kav{эту
+модель я экспортну руками} --- любая такая модель через месяц
+расходится с проектом.
+
+\begin{planview}{Маршрут ассета от блокаута до сборки}{11\baselineskip}
+\begin{tikzpicture}[node distance=4mm]
+  \node[cw, text width=2.2cm] (block) {\ttl Блокаут\\\scriptsize TrenchBroom\\или кубы};
+  \node[cb, text width=2.2cm, right=5mm of block] (model) {\ttl Blender 4.x\\\scriptsize меш, UV,\\коллизия};
+  \node[cb, text width=2.2cm, right=5mm of model] (skein) {\ttl Skein\\\scriptsize компоненты\\в custom props};
+  \node[cy, text width=2.2cm, right=5mm of skein] (gltf) {\ttl .glb\\\scriptsize glTF 2.0};
+  \node[cg, text width=2.2cm, right=5mm of gltf] (bevy) {\ttl Bevy\\\scriptsize AssetServer};
+  \node[cr, text width=2.6cm, below=7mm of skein] (check) {\ttl tools/asset\_check\\\scriptsize имена, бюджеты,\\пустые материалы};
+  \node[cw, text width=2.6cm, below=7mm of gltf, xshift=12mm] (ron) {\ttl scene.ron\\\scriptsize триггеры, свет,\\диалоги, спавны};
+  \draw[arr] (block) -- (model);
+  \draw[arr] (model) -- (skein);
+  \draw[arr] (skein) -- (gltf);
+  \draw[arr] (gltf) -- (bevy);
+  \draw[arrr] (check) -- (gltf);
+  \draw[arrg] (ron) -- (bevy);
+\end{tikzpicture}
+\end{planview}
+
+\subsection{Правила Blender}
+
+\begin{twocol}{Правило}{Почему}
+Единицы: метры, масштаб 1.0 & 1 единица Blender = 1 метр = 1 единица Bevy
+  и Avian. Любой другой масштаб ломает физику: предметы \kav{плавают} \\
+Все трансформации применены & Ctrl+A: Location, Rotation, Scale.
+  Неприменённый масштаб даёт неверные инерционные тензоры \\
+Начало координат --- в точке опоры & У двери --- петля, у предмета ---
+  центр нижней грани. Иначе объект уходит в пол при спавне \\
+Имя объекта = ID ассета & Имя узла едет в glTF и по нему идёт поиск
+  в коде: \id{scene.glb\#ENV\_apartment\_desk} \\
+Ось \kav{вперёд} --- $-Z$, \kav{вверх} --- $+Y$ при экспорте &
+  Настройка экспортёра glTF. В самом Blender остаётся $+Z$ вверх \\
+Один материал --- один слот & Многослотовые меши дробятся на
+  несколько draw call; для статики это основной источник просадок \\
+Модификаторы применены на экспорте & Экспортёр умеет применять:
+  включить \kav{Apply Modifiers} \\
+\end{twocol}
+
+\subsection{Бюджеты}
+
+Цифры --- это потолок на объект, а не цель. Игра --- не фотореализм;
+читаемость силуэта важнее плотности сетки.
+
+\par\footnotesize
+\begin{tabular}{@{}P{4.6cm} P{2.4cm} P{2.6cm} P{5.6cm}@{}}
+\toprule
+\thd{Категория} & \thd{Трис} & \thd{Текстуры} & \thd{Примечание}\\
+\midrule
+Мелкий предмет (книга, кружка) & 300--800 & 512, атлас &
+  Один общий атлас на сцену \\
+Предмет для Grab (ящик, обломок) & 800--2\,000 & 1K &
+  Обязателен простой коллайдер \\
+Мебель, станки окружения & 1\,500--5\,000 & 1K &
+  Повтор через инстансы \\
+Архитектурный модуль (секция стены, лестница) & 500--3\,000 & 1K tileable &
+  Модульная сетка 0.5~м \\
+Ключевой объект сцены (реактор, Деструктор) & 8\,000--20\,000 & 2K &
+  Не более 3 на сцену \\
+NPC второго плана (горожанин, Оператор) & 8\,000--15\,000 & 1K &
+  Скелет до 60 костей \\
+Герой (Ирина, Ланге, Коротков) & 20\,000--35\,000 & 2K + 1K лицо &
+  Скелет до 110 костей, лицевые кости отдельной группой \\
+Сцена целиком, видимая геометрия & $\leq$1.5~млн & --- &
+  Проверяется через \id{bevy\_diagnostic} \\
+\bottomrule
+\end{tabular}
+\par\vspace{0.6em}\normalsize
+
+\begin{mechbox}{Уровни детализации}
+Отдельных LOD-мешей не делаем --- слишком дорого на нашем масштабе.
+Вместо этого \id{VisibilityRange} из Bevy: объект мельче 1~м
+исчезает после 25~м, мебель --- после 60~м, архитектура видна всегда.
+Исключение --- NPC: два LOD (полный и упрощённый на 30~м+),
+потому что скиннинг стоит дороже отрисовки.
+\end{mechbox}
+
+\subsection{Коллизия}
+
+\begin{twocol}{Случай}{Решение}
+Статичная архитектура & Отдельный меш-близнец с префиксом \id{COL\_},
+  невидимый, без материала. В Bevy: \id{ColliderConstructor::TrimeshFromMesh} \\
+Предмет для Grab & Примитив: \id{Collider::cuboid}, \id{capsule},
+  \id{sphere}. Выбирается по пустышке в Blender с именем
+  \id{COL\_box\_<ID>} и её габаритам \\
+Персонаж & \id{Collider::capsule(0.35, 1.8)}, кинематический
+  для NPC, \id{CharacterController} для игрока \\
+Тряпичная кукла & Цепочка капсул на костях, суставы
+  \id{SphericalJoint} с пределами. Только для Операторов \\
+Триггерная зона & \id{Sensor} + \id{Collider::cuboid}; геометрии нет,
+  задаётся пустышкой \id{TRG\_<имя>} в Blender \\
+\end{twocol}
+
+\subsection{Компоненты прямо из Blender}
+
+\crate{bevy\_skein} читает пользовательские свойства объекта Blender
+и превращает их в зарегистрированные в рефлексии компоненты Bevy.
+Это убирает ручную \kav{прошивку} сцен в коде: дизайнер уровня
+ставит объект и сразу вешает на него семантику.
+
+\begin{lstlisting}[language=Rust]
+// Регистрируем тип — после этого он доступен в Blender по имени
+#[derive(Component, Reflect, Default)]
+#[reflect(Component)]
+pub struct Signeted {
+    pub tag: SemanticTag,   // какой ярлык висит на объекте
+    pub strength: f32,      // 0.0..1.0 — насколько прочно держится
+    pub peelable: bool,     // снимается ли Peel вообще
+}
+
+app.register_type::<Signeted>()
+   .register_type::<SemanticZone>()
+   .register_type::<DialogueTrigger>()
+   .register_type::<LightPreset>();
+\end{lstlisting}
+
+\noindent В Blender у объекта появляется свойство
+\id{skein:Signeted} со значением
+\id{(tag: FalseWall, strength: 0.8, peelable: true)}.
+После экспорта компонент приезжает на сущность автоматически.
+
+\subsection{Данные сцены: RON}
+
+Геометрия живёт в \id{.glb}, а \textbf{логика} --- в
+\id{.scene.ron} рядом с ней. Так художник и программист не
+воюют за один файл, а git не ругается на бинарные конфликты.
+
+\begin{lstlisting}[language=Ron]
+// assets/scenes/SC_01_01_apartment.scene.ron
+SceneData(
+    id: "SC_01_01_apartment",
+    geometry: "scenes/SC_01_01_apartment.glb",
+    act: 1,
+    ambience: "amb_apartment_morning",
+    light_preset: LayerWarm,        // см. раздел 5
+    spawn: (pos: (1.2, 0.0, 3.4), yaw: 180.0),
+
+    required_flags: [],             // что должно быть выполнено до входа
+    grants_flags: ["FLAG_ACT1_STARTED"],
+
+    labels: [                        // семантические наложения
+        (target: "ENV_apartment_door_roof", tag: NonExistent,
+         strength: 0.6, peelable: true, on_peel: "FLAG_PEEL_TUTORIAL_DONE"),
+        (target: "PROP_chair_01", tag: UndefinedObject,
+         strength: 0.3, peelable: true, on_peel: None),
+    ],
+
+    triggers: [
+        (id: "TRG_window_look", kind: LookAt(target: "ENV_window",
+         seconds: 1.5), once: true, emit: Dialogue("irina_0101_intro")),
+        (id: "TRG_door_zone", kind: Volume(center: (0.0, 1.0, -4.2),
+         half: (1.0, 1.2, 0.6)), once: false, emit: Hint(PeelPrompt)),
+    ],
+
+    npcs: [],
+    comics: Some("comic_prologue_recap"),
+)
+\end{lstlisting}
+
+\begin{factbox}{Почему RON, а не встроенный формат сцен Bevy}
+Встроенный \id{.scn.ron} сериализует \textit{весь} мир со всеми
+компонентами --- он нечитаем для человека и ломается при каждом
+изменении типа. Наш файл описывает только то, что задаёт дизайнер,
+грузится через \crate{bevy\_common\_assets} как типизированный ассет
+и переживает рефакторинг компонентов.
+\end{factbox}
+
+\subsection{Текстуры и материалы}
+
+\begin{itemize}
+  \item Формат в репозитории: PNG (исходник) $\to$ KTX2/Basis при сборке.
+        Экономия видеопамяти в 4--6 раз, цена --- шаг в CI.
+  \item Упаковка каналов: \textbf{ORM} --- R: ambient occlusion,
+        G: roughness, B: metallic. Одна текстура вместо трёх.
+  \item Палитра материалов общая: не более \textbf{40} уникальных
+        материалов на сцену, из них 25 --- из общей библиотеки
+        \id{assets/materials/}.
+  \item Два набора параметров у каждого материала: \kav{Слой}
+        (тёплый, мягкий) и \kav{Scan} (монохром + акцент
+        \id{\#00B4DC}). Переключение --- глобальная uniform-переменная
+        в шейдере, а не замена материалов. Иначе Scan будет
+        подвисать при включении.
+\end{itemize}
+
+\subsection{Хранение и проверка}
+
+\begin{twocol}{Что}{Как}
+Исходники .blend, .wav, .psd & Git LFS, папки \id{blender/},
+  \id{audio/raw/}. В сборку не попадают \\
+Готовые ассеты & \id{assets/} --- тоже LFS, но это то, что читает
+  \id{AssetServer} \\
+Проверка перед коммитом & \id{tools/asset\_check}: имена по шаблону,
+  бюджет треугольников, отсутствие пустых материалов, наличие
+  \id{COL\_}-меша у статики, отсутствие кириллицы в именах \\
+CI & Gitea Actions: \id{cargo clippy -{}- -D warnings},
+  \id{cargo test}, \id{asset\_check}, сборка под Linux и Windows \\
+\end{twocol}
+
+\begin{warnbox}{Чек-лист экспорта — печатать и вешать над столом}
+\begin{enumerate}
+  \item Масштаб применён, начало координат на месте опоры.
+  \item Имя объекта совпадает с ID в карточке сцены.
+  \item Есть \id{COL\_}-меш или пустышка-примитив.
+  \item UV развёрнуты, нет пересечений, texel density $\approx$512~px/м.
+  \item Материал --- из библиотеки, не \id{Material.001}.
+  \item Custom properties для Skein заполнены.
+  \item Экспорт: \kav{Selected Objects}, \kav{+Y Up},
+        \kav{Apply Modifiers}, формат \id{.glb}.
+  \item \id{asset\_check} прошёл без ошибок.
+\end{enumerate}
+\end{warnbox}

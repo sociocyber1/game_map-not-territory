@@ -1,0 +1,229 @@
+% ============================================================
+\section{Ядро: компоненты, события, ресурсы}
+% ============================================================
+
+Всё, что ниже, живёт в \crate{mnt\_core} и доступно каждой сцене.
+Карточки сцен ссылаются на эти типы по именам и не объявляют своих ---
+если сцене нужен новый компонент, он сначала добавляется сюда.
+
+\subsection{Семантический слой}
+
+Главная идея кода повторяет главную идею игры: у объекта есть
+\textbf{территория} (физика, которая всегда реальна) и \textbf{карта}
+(ярлык, который можно снять). Эти два слоя никогда не смешиваются
+в одном компоненте.
+
+\begin{lstlisting}[language=Rust]
+/// Территория: объект как он есть. Этот компонент снять нельзя.
+#[derive(Component, Reflect, Default)]
+#[reflect(Component)]
+pub struct RealLayer {
+    pub mass_kg: f32,
+    pub material: SurfaceKind,   // бетон, дерево, стекло, плоть
+    pub solid: bool,
+}
+
+/// Карта: ярлык, наложенный Сигнетом. Снимается Peel, меняется Reframe.
+#[derive(Component, Reflect, Default)]
+#[reflect(Component)]
+pub struct Signeted {
+    pub tag: SemanticTag,
+    pub strength: f32,        // 0.0..1.0, сколько держится Peel
+    pub peelable: bool,
+    pub author: TagAuthor,    // Signet | Mercer | School | Family
+}
+
+#[derive(Reflect, Default, Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum SemanticTag {
+    #[default]
+    None,
+    NonExistent,     // "объекта нет" — мост, дверь, лестница
+    UndefinedObject, // "неопознано" — мебель Мерсера
+    FalseWall,       // стены нет, но она видна
+    FalseFloor,      // пола нет, но он виден
+    Heavy,           // на самом деле лёгкое
+    Light,           // на самом деле тяжёлое
+    Dangerous,       // безопасное помечено опасным
+    Safe,            // опасное помечено безопасным
+    Person(PersonLabel), // "трудный", "образцовый", "ленивый"
+    Nullity,         // вычеркнут из реальности — родители Мерсера
+}
+\end{lstlisting}
+
+\begin{mechbox}{Инвариант, который проверяется тестом}
+Peel \textbf{никогда} не трогает \id{RealLayer} и никогда не удаляет
+сущность. Он снимает \id{Signeted} и шлёт событие. Любая правка
+физики при снятии ярлыка --- ошибка проектирования: физика и так была
+настоящей, менялось только её \textit{отображение}.
+Автотест \id{peel\_does\_not\_change\_real\_layer} гоняет это на
+всех объектах сцены.
+\end{mechbox}
+
+\subsection{События}
+
+\begin{lstlisting}[language=Rust]
+#[derive(Event)] pub struct PeelEvent   { pub target: Entity, pub by: Entity }
+#[derive(Event)] pub struct ReframeEvent{ pub target: Entity, pub to: SemanticTag }
+#[derive(Event)] pub struct GrabEvent   { pub target: Entity, pub grab: bool }
+#[derive(Event)] pub struct ScanToggled { pub on: bool }
+#[derive(Event)] pub struct SemanticAttack {
+    pub code: AttackCode,      // SRI, GRB, MapSpoofing, DDoP, Rootkit, MITM…
+    pub source: Entity,
+    pub intensity: f32,
+}
+#[derive(Event)] pub struct FlagRaised  { pub flag: FlagId }
+#[derive(Event)] pub struct DialogueRequest { pub node: &'static str }
+#[derive(Event)] pub struct ComicRequest    { pub id: &'static str }
+#[derive(Event)] pub struct RewindRequest   { pub anchor: RewindAnchor }
+\end{lstlisting}
+
+\begin{factbox}{Почему всё через события}
+Сцена не вызывает чужие системы напрямую. Триггер шлёт событие ---
+кто его обработает, решает подключённый плагин. Благодаря этому
+школьный уровень можно собрать и протестировать без боевой системы,
+а бой --- без диалогов.
+\end{factbox}
+
+\subsection{Режимы Деструктора}
+
+\begin{lstlisting}[language=Rust]
+#[derive(Resource, Default)]
+pub struct Destructor {
+    pub mode: DestructorMode,
+    pub peel_cooldown: Timer,     // 2.0 с по GDD
+    pub range_m: f32,             // 15.0
+    pub unlocked: DestructorFlags,// какие режимы уже открыты
+    pub held: Option<Entity>,     // что сейчас в Grab
+}
+
+#[derive(Default, PartialEq, Eq, Clone, Copy)]
+pub enum DestructorMode { #[default] Idle, Scan, Grab, Reframe }
+\end{lstlisting}
+
+\begin{twocol}{Режим}{Ввод, дальность, реализация}
+Scan --- \kav{читать карту} & ПКМ удержание. Весь экран в монохром
+  (пост-эффект), объекты с \id{Signeted} подсвечиваются контуром.
+  Реализация: \id{ScanToggled} $\to$ uniform в пост-процессе +
+  \id{RenderLayers} для контуров \\
+Peel --- \kav{снять ярлык} & ЛКМ. Рейкаст Avian \id{spatial\_query.cast\_ray}
+  на 15~м, фильтр по \id{Signeted\{peelable: true\}}. Откат 2~с.
+  Время снятия $= 0.4 + \mathrm{strength} \times 1.2$~с \\
+Grab --- \kav{захват} & E. Пружинный сустав к точке перед камерой,
+  масса учитывается: тяжёлое тянет камеру вниз. Бросок --- импульс
+  по массе, а не фиксированный \\
+Reframe --- \kav{переназвать} & Q удержание $\to$ радиальное меню
+  доступных ярлыков. Открывается в конце Акта~II \\
+\end{twocol}
+
+\subsection{Вирусология: состояние Мерсера}
+
+Из раздела 18 GDD. Это не полоска здоровья --- это физиология
+реакции, которая мешает думать.
+
+\begin{lstlisting}[language=Rust]
+#[derive(Resource)]
+pub struct Cortisol {
+    pub level: f32,          // 0.0..1.0
+    pub decay_per_sec: f32,  // 0.03 в покое, 0.09 при механике "Пауза"
+}
+
+#[derive(Resource, Default)]
+pub struct EmygdalaAlert { pub active: bool, pub since: f32 }
+
+/// Выше 0.75 — кора отключается: Reframe недоступен,
+/// журнал гипотез не открывается, реплики Мерсера обрывочны.
+#[derive(Resource, Default)]
+pub struct CortexOffline(pub bool);
+
+#[derive(Resource)]
+pub struct Breath { pub holding: bool, pub cycles: u8 }
+\end{lstlisting}
+
+\begin{twocol}{Уровень кортизола}{Что происходит в игре}
+0.00--0.25 спокойствие & Полный контроль. Все режимы доступны \\
+0.25--0.50 напряжение & Прицел дрожит, слышно сердцебиение на шине
+  \id{bus\_body} \\
+0.50--0.75 тревога & Сужается поле зрения (виньетка), Scan показывает
+  шум, реплики Мерсера короче \\
+0.75--1.00 \flag{[E.A.ALERT]} & Reframe и журнал заблокированы,
+  звук уходит в фильтр \kav{под водой}, NPC-реплики неразборчивы.
+  Выход --- только механика \kav{Пауза} (4 вдоха) \\
+\end{twocol}
+
+\subsection{Карманный С.Д. и журнал гипотез}
+
+\begin{lstlisting}[language=Rust]
+#[derive(Resource, Default)]
+pub struct Journal {
+    pub hypotheses: Vec<Hypothesis>,
+    pub problems: Vec<Problem>,   // шесть шагов решения проблем
+    pub board: Vec<BoardPin>,     // Доска Мерсера: связи между фактами
+}
+
+pub struct Hypothesis {
+    pub id: HypothesisId,
+    pub claim: String,            // карта: что Мерсер предполагает
+    pub evidence: Vec<EvidenceId>,// территория: что он проверил
+    pub status: HypothesisStatus, // Open | Confirmed | Refuted | Rootkit
+    pub scene: SceneId,
+}
+\end{lstlisting}
+
+\noindent Журнал влияет на финал: концовка~C требует не менее
+\textbf{12} проверенных гипотез и не менее \textbf{3} опознанных
+Rootkit. Счётчик виден игроку только в самом журнале, без подсказок
+в HUD.
+
+\subsection{Флаги сюжета}
+
+\begin{lstlisting}[language=Rust]
+#[derive(Resource, Default, Serialize, Deserialize)]
+pub struct StoryFlags(HashSet<FlagId>);
+
+impl StoryFlags {
+    pub fn raise(&mut self, f: FlagId) -> bool { self.0.insert(f) }
+    pub fn has(&self, f: FlagId) -> bool { self.0.contains(&f) }
+    pub fn all(&self, fs: &[FlagId]) -> bool { fs.iter().all(|f| self.has(*f)) }
+}
+\end{lstlisting}
+
+\noindent Флаги --- единственный способ, которым одна сцена влияет
+на другую. Прямых ссылок между сценами нет. Полный список ---
+в разделе~7.
+
+\subsection{Взаимодействие и подсказки}
+
+\begin{lstlisting}[language=Rust]
+#[derive(Component)]
+pub struct Interactable {
+    pub kind: InteractKind,   // Read | Take | Use | Talk | Peel
+    pub prompt: PromptId,     // иконка, не текст: игра без текстовых туториалов
+    pub once: bool,
+}
+\end{lstlisting}
+
+\begin{warnbox}{Правило Valve: не писать игроку, что делать}
+Подсказка --- это свет, звук и композиция кадра, а не надпись.
+В коде нет системы \kav{показать текст туториала}. Есть
+\id{PromptId} с иконкой кнопки, который появляется только если
+игрок смотрит на объект дольше 0.6~с и не выполнил действие
+за первые 20~с сцены.
+\end{warnbox}
+
+\subsection{Порядок систем}
+
+\begin{lstlisting}[language=Rust]
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub enum MntSet {
+    Input,      // PreUpdate: чтение контекстов bevy_enhanced_input
+    Semantic,   // Update: Peel/Scan/Reframe, пересчёт Signeted
+    Physics,    // FixedUpdate: Avian (решатель)
+    Ai,         // Update: восприятие и FSM NPC, после Semantic
+    Story,      // Update: триггеры, флаги, диалоги, после Ai
+    Audio,      // Update: очередь реплик и шины, после Story
+    Hud,        // PostUpdate: HUD, субтитры, журнал
+}
+
+app.configure_sets(Update,
+    (MntSet::Semantic, MntSet::Ai, MntSet::Story, MntSet::Audio).chain());
+\end{lstlisting}

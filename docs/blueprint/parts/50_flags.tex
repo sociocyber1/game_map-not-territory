@@ -1,0 +1,164 @@
+% ============================================================
+\section{Машина сюжета: сцены, флаги, концовки}
+% ============================================================
+
+Сюжет --- это не последовательность файлов, а граф с условиями.
+Ниже --- полный список сцен в порядке прохождения и флаги,
+которыми они связаны. Сцена не знает про соседей: она проверяет
+\id{required\_flags} на входе и поднимает \id{grants\_flags} на выходе.
+
+\subsection{Порядок сцен}
+
+\begin{planview}{Граф прохождения: акты, узлы выбора, три концовки}{20\baselineskip}
+\begin{tikzpicture}[node distance=3.2mm]
+  \node[cy, text width=2.4cm] (p0) {\ttl P.0\\\scriptsize Мираж};
+  \node[cb, text width=2.4cm, below=of p0] (s11) {\ttl 1.1\\\scriptsize Квартира};
+  \node[cb, text width=2.4cm, below=of s11] (s11a) {\ttl 1.1A\\\scriptsize Лестница};
+  \node[cb, text width=2.4cm, below=of s11a] (s12) {\ttl 1.2\\\scriptsize Мост};
+  \node[cb, text width=2.4cm, below=of s12] (s13) {\ttl 1.3\\\scriptsize Лаборатория};
+  \node[cb, text width=2.4cm, below=of s13] (s14) {\ttl 1.4\\\scriptsize Соседи};
+
+  \node[cg, text width=2.4cm, right=11mm of p0] (s21) {\ttl 2.1\\\scriptsize Фабрика};
+  \node[cg, text width=2.4cm, below=of s21] (s22) {\ttl 2.2\\\scriptsize Школа};
+  \node[cg, text width=2.4cm, below=of s22] (s23) {\ttl 2.3\\\scriptsize Ланге,\\голограмма};
+  \node[cg, text width=2.4cm, below=of s23] (s24) {\ttl 2.4\\\scriptsize Комиссия};
+  \node[cg, text width=2.4cm, below=of s24] (s25) {\ttl 2.5\\\scriptsize Журнал\\+ Reframe};
+
+  \node[cr, text width=2.4cm, right=11mm of s21] (s31) {\ttl 3.1\\\scriptsize Где карты\\кончаются};
+  \node[cr, text width=2.4cm, below=of s31] (s32) {\ttl 3.2\\\scriptsize Nullity};
+  \node[cr, text width=2.4cm, below=of s32] (s33) {\ttl 3.3\\\scriptsize Шесть дел};
+  \node[cr, text width=2.4cm, below=of s33] (s34) {\ttl 3.4\\\scriptsize Reframe:\\крещение};
+  \node[cr, text width=2.4cm, below=of s34] (s35) {\ttl 3.5\\\scriptsize Нет верного\\решения};
+
+  \node[cw, text width=2.4cm, right=11mm of s31] (s41) {\ttl 4.1\\\scriptsize Подъём};
+  \node[cw, text width=2.4cm, below=of s41] (s42) {\ttl 4.2\\\scriptsize Сорок\\климатов};
+  \node[cw, text width=2.4cm, below=of s42] (s43) {\ttl 4.3\\\scriptsize Зал Сигнета};
+  \node[cw, text width=2.4cm, below=of s43] (s44) {\ttl 4.4\\\scriptsize Ланге};
+  \node[cy, text width=2.4cm, below=of s44] (gate) {\ttl Развилка};
+
+  \node[cw, text width=2.0cm, right=11mm of s42] (ea) {\ttl A\\\scriptsize Чистая\\территория};
+  \node[cw, text width=2.0cm, below=of ea] (eb) {\ttl B\\\scriptsize Новая карта};
+  \node[cg, text width=2.0cm, below=of eb] (ec) {\ttl C\\\scriptsize Журнал\\опубликован};
+  \node[cy, text width=2.0cm, below=of ec] (kor) {\ttl Коротков\\\scriptsize финал};
+
+  \draw[arr] (p0) -- (s11); \draw[arr] (s11) -- (s11a);
+  \draw[arr] (s11a) -- (s12); \draw[arr] (s12) -- (s13);
+  \draw[arr] (s13) -- (s14);
+  \draw[arr] (s14.east) -- ++(0.4,0) |- (s21.west);
+  \draw[arr] (s21) -- (s22); \draw[arr] (s22) -- (s23);
+  \draw[arr] (s23) -- (s24); \draw[arr] (s24) -- (s25);
+  \draw[arr] (s25.east) -- ++(0.4,0) |- (s31.west);
+  \draw[arr] (s31) -- (s32); \draw[arr] (s32) -- (s33);
+  \draw[arr] (s33) -- (s34); \draw[arr] (s34) -- (s35);
+  \draw[arr] (s35.east) -- ++(0.4,0) |- (s41.west);
+  \draw[arr] (s41) -- (s42); \draw[arr] (s42) -- (s43);
+  \draw[arr] (s43) -- (s44); \draw[arr] (s44) -- (gate);
+  \draw[arr] (gate.east) -- ++(0.4,0) |- (ea.west);
+  \draw[arr] (gate.east) -- ++(0.4,0) |- (eb.west);
+  \draw[arrg] (gate.east) -- ++(0.4,0) |- (ec.west);
+  \draw[arrg] (ec) -- (kor);
+\end{tikzpicture}
+\end{planview}
+
+\subsection{Полный список флагов}
+
+\par\footnotesize
+\begin{tabular}{@{}T{5.6cm} P{2.0cm} P{7.8cm}@{}}
+\toprule
+\thd{Флаг} & \thd{Ставит} & \thd{Что открывает или меняет}\\
+\midrule
+FLAG\_PROLOGUE\_SEEN & P.0 & Разблокирует Акт~I; меняет первую реплику Ирины \\
+FLAG\_SCAN\_FIRST\_USE & 1.1 & Первый слом четвёртой стены \\
+FLAG\_PEEL\_TUTORIAL\_DONE & 1.1 & Выход из квартиры; Деструктор считается освоенным \\
+FLAG\_POCKET\_SD\_TAKEN & 1.1 & Доступен журнал, Доска Мерсера \\
+FLAG\_KOROTKOV\_MET & 1.1A & Коротков может появляться дальше \\
+FLAG\_BRIDGE\_RESTORED & 1.2 & Горожане видят мост; меняет NPC-реплики в Акте~III \\
+FLAG\_IRINA\_MET & 1.3 & Радиоканал Ирины активен до конца игры \\
+FLAG\_REWIND\_UNLOCKED & 1.4 & Semantic Rewind доступен везде \\
+FLAG\_FACTORY\_CORE\_DOWN & 2.1 & Открывает школьный архив (питание) \\
+FLAG\_SCHOOL\_KOLYA\_ALT & 2.2 & Альтернатива Коли найдена \\
+FLAG\_SCHOOL\_MASHA\_ALT & 2.2 & Альтернатива Маши найдена \\
+FLAG\_SCHOOL\_DIMA\_ALT & 2.2 & Альтернатива Димы найдена \\
+FLAG\_LANGE\_FIRST\_CONTACT & 2.3 & Ланге начинает комментировать действия игрока \\
+FLAG\_ROOTKIT\_FIRST & 2.4 & Второе появление Короткова; слом четвёртой стены \#2 \\
+FLAG\_JOURNAL\_METHOD & 2.5 & Шесть шагов доступны как механика \\
+FLAG\_REFRAME\_UNLOCKED & 2.5 & Режим Reframe включён \\
+FLAG\_PARENTS\_FOUND & 3.2 & Личная линия; меняет финальный диалог с Ланге \\
+FLAG\_CASE\_01…06 & 3.3 & Шесть детективных дел; каждое --- гипотеза в журнал \\
+FLAG\_REFRAME\_BAPTISM & 3.4 & Предупреждение Ирины произнесено; счётчик злоупотреблений \\
+FLAG\_NO\_RIGHT\_ANSWER & 3.5 & Третье появление Короткова \\
+FLAG\_TOWER\_ENTERED & 4.1 & Точка невозврата: назад хода нет \\
+FLAG\_SIGNET\_CORE\_REACHED & 4.3 & Доступен финальный диалог \\
+FLAG\_LANGE\_UNDERSTOOD & 4.4 & Открывает концовку B \\
+FLAG\_ENDING\_A / \_B / \_C & 4.5 & Записывается в сейв, влияет на титры \\
+\bottomrule
+\end{tabular}
+\par\vspace{0.6em}\normalsize
+
+\subsection{Условия концовок}
+
+\begin{lstlisting}[language=Rust]
+pub fn available_endings(f: &StoryFlags, j: &Journal) -> EndingSet {
+    let mut set = EndingSet::only(Ending::A);   // A доступна всегда
+
+    // B: Мерсер понял Ланге, а не просто дослушал
+    if f.has(FLAG_LANGE_UNDERSTOOD) && j.confirmed() >= 8 {
+        set.add(Ending::B);
+    }
+
+    // C: скрытая. Школа пройдена полностью + метод применён на деле
+    let school = f.all(&[FLAG_SCHOOL_KOLYA_ALT,
+                         FLAG_SCHOOL_MASHA_ALT,
+                         FLAG_SCHOOL_DIMA_ALT]);
+    if school && j.confirmed() >= 12 && j.rootkits_found() >= 3
+        && f.has(FLAG_PARENTS_FOUND) {
+        set.add(Ending::C);
+    }
+    set
+}
+\end{lstlisting}
+
+\begin{twocol}{Концовка}{Содержание и последняя реплика}
+\textbf{A --- Чистая территория} & Мерсер уничтожает Сигнет. Общей
+  карты больше нет: свобода и хаос одновременно.
+  \kav{Теперь смотрите сами.} \\
+\textbf{B --- Новая карта} & Сигнет перепрограммирован на принципах
+  Общей Семантики: карта помечена как карта.
+  \kav{Карта помнит, что она --- не территория.} \\
+\textbf{C --- Журнал} & Мерсер не трогает Сигнет. Он публикует
+  журнал гипотез целиком: метод вместо выводов. Единственная
+  концовка, где появляется Коротков и пожимает руку \\
+\end{twocol}
+
+\begin{warnbox}{Расхождение с GDD, которое нужно закрыть}
+GDD в разделе механик пишет, что Reframe открывается в Акте~II,
+а в сцене 3.4 стоит заголовок \kav{Reframe открыт}. Чертёж
+разводит это так: \textbf{открывается} в 2.5 вместе с методом
+журнала, а 3.4 --- первое \textbf{вынужденное боевое применение}
+и предупреждение Ирины о цене. Если решение не принять, две сцены
+будут учить одному и тому же, и игрок решит, что пропустил кусок.
+\end{warnbox}
+
+\subsection{Сохранение}
+
+\begin{lstlisting}[language=Ron]
+// save/slot_01.ron — только состояние, не мир
+SaveData(
+    version: 3,
+    scene: "SC_03_02_nullity",
+    spawn_override: Some((pos: (12.4, 0.0, -8.1), yaw: 90.0)),
+    flags: ["FLAG_PROLOGUE_SEEN", "FLAG_PEEL_TUTORIAL_DONE", /* … */],
+    journal: (confirmed: 9, refuted: 3, rootkits: 2, open: 4),
+    cortisol: 0.21,
+    destructor: (unlocked: ["Scan", "Peel", "Grab", "Reframe"]),
+    rewind_used: 14,
+    playtime_s: 23_480,
+)
+\end{lstlisting}
+
+\begin{factbox}{Правило сейва}
+В сейв пишется только то, что игрок \textit{сделал}, а не то, как
+выглядит мир. Мир восстанавливается из \id{.scene.ron} + применённые
+флаги. Это даёт совместимость сейвов между версиями: добавили объект
+в сцену --- старые сохранения продолжают работать.
+\end{factbox}
